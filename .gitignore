@@ -1,0 +1,15 @@
+__pycache__/
+*.pyc
+*.pyo
+*.sqlite3
+.env
+venv/
+.venv/
+node_modules/
+dist/
+build/
+coverage/
+media/
+staticfiles/
+.vscode/
+.idea/
