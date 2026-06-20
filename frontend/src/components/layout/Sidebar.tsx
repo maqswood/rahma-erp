@@ -18,6 +18,7 @@ const NAV = [
   { label: 'Employees', icon: '👥', to: '/employees', roles: ['owner','accountant'] },
   { label: 'Payroll', icon: '💳', to: '/payroll', roles: ['owner','accountant'] },
   { label: 'Reports', icon: '📈', to: '/reports', roles: ['owner','accountant','auditor'] },
+  { label: 'AR Aging', icon: '⏱', to: '/reports/ar-aging', roles: ['owner','accountant','auditor'] },
 ]
 
 export function Sidebar({ collapsed, onCollapse }: { collapsed: boolean; onCollapse: () => void }) {
