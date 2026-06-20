@@ -30,9 +30,13 @@ export default function DeliveriesPage() {
                 <td>{formatDate(d.delivery_date)}</td>
                 <td className="font-medium">{formatMoney(d.total_amount)}</td>
                 <td><StatusBadge status={d.status} /></td>
-                <td>{d.status !== 'delivered' && (
-                  <button className="text-brand hover:underline text-xs" onClick={() => advance.mutate(d.id)}>Advance →</button>
-                )}</td>
+                <td className="flex gap-3 items-center">
+                  {d.status !== 'delivered' && (
+                    <button className="text-brand hover:underline text-xs" onClick={() => advance.mutate(d.id)}>Advance →</button>
+                  )}
+                  <a href={`/api/v1/operations/deliveries/${d.id}/pdf/`} target="_blank" rel="noreferrer"
+                    className="text-gray-400 hover:text-brand text-xs">📄 PDF</a>
+                </td>
               </tr>
             ))}
           </tbody>

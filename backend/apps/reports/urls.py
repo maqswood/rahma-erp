@@ -7,3 +7,8 @@ urlpatterns = [
     path('cash-flow/', CashFlowReportView.as_view()),
     path('branch-performance/', BranchPerformanceReportView.as_view()),
 ]
+from .views import ARAgingReportView, ARAgingPDFView
+urlpatterns += [
+    path('ar-aging/', ARAgingReportView.as_view()),
+    path('ar-aging/pdf/', ARAgingPDFView.as_view()),
+]

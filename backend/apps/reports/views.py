@@ -105,3 +105,47 @@ class BranchPerformanceReportView(APIView):
             total_expenses=Sum('expenses'),
         ).order_by('-total_cash')
         return Response({'by_branch': list(by_branch)})
+
+
+class ARAgingReportView(APIView):
+    permission_classes = [IsOwnerOrAccountant]
+
+    def get(self, request):
+        from datetime import date as _date
+        from .aging import get_ar_aging
+        branch_id = request.query_params.get('branch')
+        as_of_str = request.query_params.get('as_of')
+        as_of = None
+        if as_of_str:
+            try:
+                from datetime import datetime
+                as_of = datetime.strptime(as_of_str, '%Y-%m-%d').date()
+            except ValueError:
+                pass
+        data = get_ar_aging(branch_id=branch_id, as_of=as_of)
+        return Response({'as_of': str(as_of or _date.today()), 'branches': data})
+
+
+class ARAgingPDFView(APIView):
+    permission_classes = [IsOwnerOrAccountant]
+
+    def get(self, request):
+        from datetime import date as _date, datetime
+        from django.http import HttpResponse
+        from .aging import get_ar_aging
+        from apps.core.pdf.ar_aging import generate_ar_aging_pdf
+
+        branch_id = request.query_params.get('branch')
+        as_of_str = request.query_params.get('as_of')
+        as_of = None
+        if as_of_str:
+            try:
+                as_of = datetime.strptime(as_of_str, '%Y-%m-%d').date()
+            except ValueError:
+                pass
+        as_of = as_of or _date.today()
+        data = get_ar_aging(branch_id=branch_id, as_of=as_of)
+        pdf_bytes = generate_ar_aging_pdf(data, as_of=as_of)
+        response = HttpResponse(pdf_bytes, content_type='application/pdf')
+        response['Content-Disposition'] = f'attachment; filename="ar_aging_{as_of}.pdf"'
+        return response

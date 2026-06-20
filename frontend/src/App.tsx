@@ -19,6 +19,7 @@ import AccountingPage from './pages/accounting/AccountingPage'
 import EmployeesPage from './pages/employees/EmployeesPage'
 import PayrollPage from './pages/payroll/PayrollPage'
 import ReportsPage from './pages/reports/ReportsPage'
+import ARAgingPage from './pages/reports/ARAgingPage'
 
 export default function App() {
   return (
@@ -41,6 +42,7 @@ export default function App() {
           <Route path="employees" element={<EmployeesPage />} />
           <Route path="payroll" element={<PayrollPage />} />
           <Route path="reports" element={<ReportsPage />} />
+          <Route path="reports/ar-aging" element={<ARAgingPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>
       </Routes>

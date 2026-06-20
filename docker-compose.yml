@@ -5,8 +5,8 @@ services:
     image: postgres:16-alpine
     environment:
       POSTGRES_DB: rahma_erp
-      POSTGRES_USER: rahma_user
-      POSTGRES_PASSWORD: Rahma@11
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
     ports:
       - "5432:5432"
     volumes:

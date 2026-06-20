@@ -39,3 +39,9 @@ urlpatterns += [
     path('inventory/stock/', InventoryStockView.as_view()),
     path('inventory/ledger/', InventoryLedgerView.as_view()),
 ]
+
+from .pdf_views import DeliveryNotePDFView, PurchaseOrderPDFView
+urlpatterns += [
+    path('deliveries/<uuid:pk>/pdf/', DeliveryNotePDFView.as_view()),
+    path('purchases/<uuid:pk>/pdf/', PurchaseOrderPDFView.as_view()),
+]

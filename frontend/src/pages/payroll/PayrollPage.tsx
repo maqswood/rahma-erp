@@ -112,6 +112,8 @@ export default function PayrollPage() {
                       Mark Paid
                     </button>
                   )}
+                  <a href={`/api/v1/payroll/${selected.id}/pdf/`} target="_blank" rel="noreferrer"
+                    className="btn-secondary text-sm">⬇ All PDFs</a>
                 </div>
               </div>
 
@@ -142,6 +144,7 @@ export default function PayrollPage() {
                       <th>Deductions</th>
                       <th>Net</th>
                       <th>Paid</th>
+                      <th></th>
                     </tr>
                   </thead>
                   <tbody>
@@ -156,6 +159,10 @@ export default function PayrollPage() {
                         <td className="text-red-600">{formatMoney(slip.deductions)}</td>
                         <td className="font-semibold text-green-700">{formatMoney(slip.net_salary)}</td>
                         <td>{slip.is_paid ? <span className="badge-green">Paid</span> : <span className="badge-gray">Pending</span>}</td>
+                        <td>
+                          <a href={`/api/v1/payroll/slips/${slip.id}/pdf/`} target="_blank" rel="noreferrer"
+                            className="text-gray-400 hover:text-brand text-xs">📄 PDF</a>
+                        </td>
                       </tr>
                     ))}
                     {slips.length === 0 && (

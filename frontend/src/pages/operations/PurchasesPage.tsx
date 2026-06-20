@@ -31,11 +31,13 @@ export default function PurchasesPage() {
                 <td>{formatDate(p.purchase_date)}</td>
                 <td className="font-medium">{formatMoney(p.total_amount)}</td>
                 <td><StatusBadge status={p.status} /></td>
-                <td>
+                <td className="flex gap-3 items-center">
                   {p.status !== 'posted' && (
                     <button className="text-brand hover:underline text-xs" disabled={advance.isPending}
                       onClick={() => advance.mutate(p.id)}>Advance →</button>
                   )}
+                  <a href={`/api/v1/operations/purchases/${p.id}/pdf/`} target="_blank" rel="noreferrer"
+                    className="text-gray-400 hover:text-brand text-xs">📄 PDF</a>
                 </td>
               </tr>
             ))}
