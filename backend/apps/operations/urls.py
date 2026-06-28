@@ -45,3 +45,33 @@ urlpatterns += [
     path('deliveries/<uuid:pk>/pdf/', DeliveryNotePDFView.as_view()),
     path('purchases/<uuid:pk>/pdf/', PurchaseOrderPDFView.as_view()),
 ]
+
+from .views import (
+    ExternalCustomerListCreateView, ExternalCustomerDetailView,
+    ExternalSaleListCreateView, ExternalSaleDetailView, ExternalSaleConfirmView,
+    InventoryAdjustmentListCreateView, InventoryAdjustmentDetailView,
+    SupplierPaymentListCreateView, SupplierPaymentDetailView,
+)
+urlpatterns += [
+    path('external-customers/', ExternalCustomerListCreateView.as_view()),
+    path('external-customers/<uuid:pk>/', ExternalCustomerDetailView.as_view()),
+    path('external-sales/', ExternalSaleListCreateView.as_view()),
+    path('external-sales/<uuid:pk>/', ExternalSaleDetailView.as_view()),
+    path('external-sales/<uuid:pk>/confirm/', ExternalSaleConfirmView.as_view()),
+    path('inventory/adjustments/', InventoryAdjustmentListCreateView.as_view()),
+    path('inventory/adjustments/<uuid:pk>/', InventoryAdjustmentDetailView.as_view()),
+    path('supplier-payments/', SupplierPaymentListCreateView.as_view()),
+    path('supplier-payments/<uuid:pk>/', SupplierPaymentDetailView.as_view()),
+]
+
+from .views import InventoryValuationView
+urlpatterns += [
+    path('inventory/valuation/', InventoryValuationView.as_view()),
+]
+
+from .views import PurchaseReturnListCreateView, PurchaseReturnDetailView, PurchaseReturnPostView
+urlpatterns += [
+    path('purchase-returns/', PurchaseReturnListCreateView.as_view()),
+    path('purchase-returns/<uuid:pk>/', PurchaseReturnDetailView.as_view()),
+    path('purchase-returns/<uuid:pk>/post/', PurchaseReturnPostView.as_view()),
+]

@@ -1,5 +1,5 @@
 from rest_framework import serializers
-from .models import AccountType, Account, BankAccount, BankTransaction, JournalEntry, JournalEntryLine
+from .models import AccountType, Account, BankAccount, BankTransaction, JournalEntry, JournalEntryLine, FiscalPeriod
 
 class AccountTypeSerializer(serializers.ModelSerializer):
     class Meta:
@@ -76,3 +76,11 @@ class BankTransactionSerializer(serializers.ModelSerializer):
     class Meta:
         model = BankTransaction
         fields = '__all__'
+
+
+class FiscalPeriodSerializer(serializers.ModelSerializer):
+    closed_by_name = serializers.CharField(source='closed_by.full_name', read_only=True, default='')
+    class Meta:
+        model = FiscalPeriod
+        fields = '__all__'
+        read_only_fields = ['closed_at', 'closed_by']

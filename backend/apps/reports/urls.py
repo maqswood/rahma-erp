@@ -12,3 +12,17 @@ urlpatterns += [
     path('ar-aging/', ARAgingReportView.as_view()),
     path('ar-aging/pdf/', ARAgingPDFView.as_view()),
 ]
+
+from .views import (
+    BranchProfitabilityView, SalesVanProfitabilityView,
+    ConsolidatedProfitView, TopProductsView, TopSuppliersView,
+    InventorySummaryReportView,
+)
+urlpatterns += [
+    path('branch-profitability/', BranchProfitabilityView.as_view()),
+    path('sales-van-profitability/', SalesVanProfitabilityView.as_view()),
+    path('consolidated-profit/', ConsolidatedProfitView.as_view()),
+    path('top-products/', TopProductsView.as_view()),
+    path('top-suppliers/', TopSuppliersView.as_view()),
+    path('inventory-summary/', InventorySummaryReportView.as_view()),
+]

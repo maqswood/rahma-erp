@@ -14,3 +14,9 @@ urlpatterns = [
     path('users/', UserListCreateView.as_view(), name='user_list'),
     path('users/<uuid:pk>/', UserDetailView.as_view(), name='user_detail'),
 ]
+
+from .password_reset import RequestPasswordResetView, ConfirmPasswordResetView
+urlpatterns += [
+    path('password-reset/', RequestPasswordResetView.as_view(), name='password_reset'),
+    path('password-reset/confirm/', ConfirmPasswordResetView.as_view(), name='password_reset_confirm'),
+]

@@ -272,3 +272,272 @@ class InventoryLedgerView(generics.ListAPIView):
                 model = _InventoryLedger
                 fields = '__all__'
         return LedgerSerializer
+
+
+# ── External Sales Views ─────────────────────────────────────────────────────
+class ExternalCustomerListCreateView(generics.ListCreateAPIView):
+    queryset = ExternalCustomer.objects.all()
+    permission_classes = [IsAuthenticated]
+    search_fields = ['name', 'phone']
+
+    def get_serializer_class(self):
+        from .serializers import ExternalCustomerSerializer
+        return ExternalCustomerSerializer
+
+    def perform_create(self, serializer):
+        serializer.save(created_by=self.request.user)
+
+
+class ExternalCustomerDetailView(generics.RetrieveUpdateDestroyAPIView):
+    queryset = ExternalCustomer.objects.all()
+    permission_classes = [IsAuthenticated]
+
+    def get_serializer_class(self):
+        from .serializers import ExternalCustomerSerializer
+        return ExternalCustomerSerializer
+
+
+class ExternalSaleListCreateView(generics.ListCreateAPIView):
+    queryset = ExternalSale.objects.select_related('customer').prefetch_related('items').all()
+    filterset_fields = ['status', 'sale_date']
+    search_fields = ['sale_number']
+    permission_classes = [IsSalesVan]
+
+    def get_serializer_class(self):
+        from .serializers import ExternalSaleWriteSerializer, ExternalSaleSerializer
+        return ExternalSaleWriteSerializer if self.request.method == 'POST' else ExternalSaleSerializer
+
+    def perform_create(self, serializer):
+        serializer.save(created_by=self.request.user)
+
+
+class ExternalSaleDetailView(generics.RetrieveUpdateDestroyAPIView):
+    queryset = ExternalSale.objects.select_related('customer').prefetch_related('items').all()
+    permission_classes = [IsSalesVan]
+
+    def get_serializer_class(self):
+        from .serializers import ExternalSaleSerializer
+        return ExternalSaleSerializer
+
+
+class ExternalSaleConfirmView(generics.GenericAPIView):
+    queryset = ExternalSale.objects.all()
+    permission_classes = [IsSalesVan]
+
+    def post(self, request, pk):
+        sale = self.get_object()
+        if sale.status != 'draft':
+            return Response({'detail': f'Cannot confirm from status: {sale.status}'}, status=400)
+        # Deduct inventory
+        from .models import InventoryLedger
+        import datetime
+        for item in sale.items.select_related('product').all():
+            from django.db.models import OuterRef, Subquery
+            last = InventoryLedger.objects.filter(
+                product=item.product
+            ).order_by('-transaction_date', '-id').first()
+            bal = last.balance if last else 0
+            InventoryLedger.objects.create(
+                product=item.product,
+                transaction_type='delivery',
+                reference_id=sale.sale_number,
+                qty_in=0,
+                qty_out=item.quantity,
+                balance=max(bal - item.quantity, 0),
+                transaction_date=sale.sale_date,
+            )
+        sale.status = 'confirmed'
+        sale.updated_by = request.user
+        sale.save(update_fields=['status', 'updated_by'])
+        # Post accounting: Dr AR/Cash, Cr External Sales Revenue
+        try:
+            from apps.accounting.services import _next_voucher, _get_account
+            from apps.accounting.models import JournalEntry, JournalEntryLine
+            from decimal import Decimal
+            amount = Decimal(str(sale.total_amount))
+            entry = JournalEntry.objects.create(
+                voucher_number=_next_voucher('EXS'),
+                entry_date=sale.sale_date,
+                description=f'External sale {sale.sale_number}',
+                reference_type='external_sale',
+                reference_id=str(sale.id),
+                is_posted=True,
+                created_by=request.user,
+            )
+            JournalEntryLine.objects.bulk_create([
+                JournalEntryLine(journal_entry=entry, account=_get_account('1000'), debit=amount, credit=0),
+                JournalEntryLine(journal_entry=entry, account=_get_account('4100'), debit=0, credit=amount),
+            ])
+        except Exception:
+            pass
+        return Response({'status': 'confirmed'})
+
+
+# ── Inventory Adjustment Views ───────────────────────────────────────────────
+class InventoryAdjustmentListCreateView(generics.ListCreateAPIView):
+    queryset = InventoryAdjustment.objects.select_related('product').all()
+    permission_classes = [IsSalesVan]
+    filterset_fields = ['product', 'reason', 'adjustment_date']
+
+    def get_serializer_class(self):
+        from .serializers import InventoryAdjustmentSerializer
+        return InventoryAdjustmentSerializer
+
+    def perform_create(self, serializer):
+        from .models import InventoryLedger
+        import datetime
+        adj = serializer.save(created_by=self.request.user)
+        # Post to ledger
+        qty_change = float(adj.qty_change)
+        InventoryLedger.objects.create(
+            product=adj.product,
+            transaction_type='adjustment',
+            reference_id=adj.adjustment_number,
+            qty_in=max(qty_change, 0),
+            qty_out=max(-qty_change, 0),
+            balance=float(adj.qty_after),
+            transaction_date=adj.adjustment_date,
+        )
+
+
+class InventoryAdjustmentDetailView(generics.RetrieveAPIView):
+    queryset = InventoryAdjustment.objects.select_related('product').all()
+    permission_classes = [IsSalesVan]
+
+    def get_serializer_class(self):
+        from .serializers import InventoryAdjustmentSerializer
+        return InventoryAdjustmentSerializer
+
+
+# ── Supplier Payment Views ───────────────────────────────────────────────────
+class SupplierPaymentListCreateView(generics.ListCreateAPIView):
+    queryset = SupplierPayment.objects.select_related('supplier', 'purchase').all()
+    permission_classes = [IsOwnerOrAccountant]
+    filterset_fields = ['supplier', 'payment_date', 'payment_method']
+    search_fields = ['payment_number', 'reference']
+
+    def get_serializer_class(self):
+        from .serializers import SupplierPaymentSerializer
+        return SupplierPaymentSerializer
+
+    def perform_create(self, serializer):
+        payment = serializer.save(created_by=self.request.user)
+        # Post accounting: Dr Accounts Payable, Cr Cash/Bank
+        try:
+            from apps.accounting.services import _next_voucher, _get_account
+            from apps.accounting.models import JournalEntry, JournalEntryLine
+            from decimal import Decimal
+            amount = Decimal(str(payment.amount))
+            cr_account = _get_account('1010') if payment.payment_method == 'bank_transfer' else _get_account('1000')
+            entry = JournalEntry.objects.create(
+                voucher_number=_next_voucher('SPY'),
+                entry_date=payment.payment_date,
+                description=f'Supplier payment {payment.payment_number} — {payment.supplier.name}',
+                reference_type='supplier_payment',
+                reference_id=str(payment.id),
+                is_posted=True,
+                created_by=self.request.user,
+            )
+            JournalEntryLine.objects.bulk_create([
+                JournalEntryLine(journal_entry=entry, account=_get_account('2000'), debit=amount, credit=0),
+                JournalEntryLine(journal_entry=entry, account=cr_account, debit=0, credit=amount),
+            ])
+        except Exception:
+            pass
+
+
+class SupplierPaymentDetailView(generics.RetrieveAPIView):
+    queryset = SupplierPayment.objects.select_related('supplier', 'purchase').all()
+    permission_classes = [IsOwnerOrAccountant]
+
+    def get_serializer_class(self):
+        from .serializers import SupplierPaymentSerializer
+        return SupplierPaymentSerializer
+
+
+class InventoryValuationView(_APIView):
+    """GET /api/v1/operations/inventory/valuation/ — stock × WAC per product"""
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        from .wac import get_inventory_valuation
+        data = get_inventory_valuation()
+        total_value = sum(r['total_value'] for r in data)
+        return Response({'products': data, 'total_inventory_value': total_value})
+
+
+# ── Purchase Return Views ─────────────────────────────────────────────────────
+class PurchaseReturnListCreateView(generics.ListCreateAPIView):
+    queryset = PurchaseReturn.objects.select_related('purchase__supplier').prefetch_related('items').all()
+    permission_classes = [IsSalesVan]
+    filterset_fields = ['status', 'return_date']
+
+    def get_serializer_class(self):
+        from .serializers import PurchaseReturnWriteSerializer, PurchaseReturnSerializer
+        return PurchaseReturnWriteSerializer if self.request.method == 'POST' else PurchaseReturnSerializer
+
+    def perform_create(self, serializer):
+        serializer.save(created_by=self.request.user)
+
+
+class PurchaseReturnDetailView(generics.RetrieveUpdateAPIView):
+    queryset = PurchaseReturn.objects.select_related('purchase').prefetch_related('items').all()
+    permission_classes = [IsSalesVan]
+
+    def get_serializer_class(self):
+        from .serializers import PurchaseReturnSerializer
+        return PurchaseReturnSerializer
+
+
+class PurchaseReturnPostView(generics.GenericAPIView):
+    """POST /api/v1/operations/purchase-returns/<id>/post/ — approve + reverse inventory"""
+    queryset = PurchaseReturn.objects.all()
+    permission_classes = [IsOwnerOrAccountant]
+
+    def post(self, request, pk):
+        pr = self.get_object()
+        if pr.status == 'posted':
+            return Response({'detail': 'Already posted.'}, status=400)
+
+        # Reverse inventory ledger
+        from .models import InventoryLedger
+        from decimal import Decimal
+        for item in pr.items.select_related('product').all():
+            from .wac import _latest_balance
+            bal = _latest_balance(item.product_id)
+            InventoryLedger.objects.create(
+                product=item.product,
+                transaction_type='return',
+                reference_id=pr.return_number,
+                qty_in=0,
+                qty_out=item.quantity,
+                balance=max(float(bal) - float(item.quantity), 0),
+                unit_cost=item.unit_cost,
+                transaction_date=pr.return_date,
+            )
+
+        # Post accounting: Dr AP (reduce what we owe), Cr Inventory
+        try:
+            from apps.accounting.services import _next_voucher, _get_account
+            from apps.accounting.models import JournalEntry, JournalEntryLine
+            amount = Decimal(str(pr.total_amount))
+            entry = JournalEntry.objects.create(
+                voucher_number=_next_voucher('PRN'),
+                entry_date=pr.return_date,
+                description=f'Purchase return {pr.return_number}',
+                reference_type='purchase_return',
+                reference_id=str(pr.id),
+                is_posted=True,
+                created_by=request.user,
+            )
+            JournalEntryLine.objects.bulk_create([
+                JournalEntryLine(journal_entry=entry, account=_get_account('2000'), debit=amount,  credit=0),
+                JournalEntryLine(journal_entry=entry, account=_get_account('1200'), debit=0,       credit=amount),
+            ])
+        except Exception:
+            pass
+
+        pr.status = 'posted'
+        pr.updated_by = request.user
+        pr.save(update_fields=['status', 'updated_by'])
+        return Response({'status': 'posted'})

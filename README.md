@@ -1,6 +1,32 @@
-# Rahma ERP — Full Stack Project
+# Rahma ERP — Complete Full-Stack System
 
-A complete ERP system for distribution/trading businesses built with **Django + DRF** (backend) and **React + TypeScript + Tailwind** (frontend).
+Django 5 + DRF backend · React 18 + TypeScript + Tailwind frontend
+
+---
+
+## Quick Start
+
+```bash
+# Backend
+cd backend
+python3 -m venv venv && source venv/bin/activate
+pip install -r requirements/base.txt
+cp .env.example .env          # edit DB_PASSWORD + SECRET_KEY
+# Create postgres DB: createdb rahma_erp
+bash setup.sh                 # migrate + seed + createsuperuser
+python manage.py runserver    # http://localhost:8000
+
+# Frontend (new terminal)
+cd frontend
+npm install
+npm run dev                   # http://localhost:3000
+```
+
+Or with Docker:
+```bash
+cp backend/.env.example backend/.env
+docker-compose up --build
+```
 
 ---
 
@@ -8,188 +34,199 @@ A complete ERP system for distribution/trading businesses built with **Django + 
 
 ```
 rahma-erp/
-├── backend/                    # Django project
-│   ├── config/                 # Settings, URLs, WSGI
+├── backend/
+│   ├── config/              # settings, urls, wsgi
 │   ├── apps/
-│   │   ├── core/               # Base models, permissions, pagination, utils
-│   │   ├── users/              # Custom User model, JWT auth
-│   │   ├── branches/           # Branch management
-│   │   ├── suppliers/          # Supplier management
-│   │   ├── products/           # Products, Categories, Units
-│   │   ├── operations/         # Purchases, Deliveries, Requests, Daily Reports, Expenses, Cash Collections
-│   │   ├── accounting/         # Chart of Accounts, Journal Entries, Bank Accounts
-│   │   ├── employees/          # Employees, Departments, Attendance, Leave
-│   │   ├── payroll/            # Payroll Runs, PaySlips
-│   │   ├── reports/            # Aggregated report views
-│   │   ├── dashboard/          # KPI summary endpoint
-│   │   └── documents/          # File attachment management
-│   ├── requirements/
-│   │   ├── base.txt
-│   │   └── dev.txt
-│   ├── manage.py
-│   └── .env.example
-├── frontend/                   # React + Vite + TypeScript
-│   ├── src/
-│   │   ├── api/                # Axios client + per-module API functions
-│   │   ├── components/
-│   │   │   ├── common/         # Spinner, Modal, PageHeader, EmptyState, Pagination
-│   │   │   └── layout/         # Sidebar, Layout, ProtectedRoute
-│   │   ├── context/            # AuthContext (JWT + user state)
-│   │   ├── pages/              # One folder per module
-│   │   ├── utils/              # formatMoney, formatDate, StatusBadge
-│   │   └── App.tsx             # Route definitions
-│   ├── package.json
-│   └── vite.config.ts
+│   │   ├── core/            # BaseModel, ActivityLog, permissions, pagination, seed_data
+│   │   ├── users/           # Custom User (7 roles), JWT auth
+│   │   ├── branches/        # Branch CRUD
+│   │   ├── suppliers/       # Supplier CRUD
+│   │   ├── products/        # Product / Category / Unit
+│   │   ├── operations/      # Purchases, Deliveries, Branch Requests, Daily Reports,
+│   │   │                    # Expenses, Cash Collections, Inventory (ledger + adjustments),
+│   │   │                    # External Sales, Supplier Payments
+│   │   ├── accounting/      # Chart of Accounts, Journal Entries, Bank Accounts,
+│   │   │                    # Trial Balance, P&L, Balance Sheet, General Ledger,
+│   │   │                    # Fiscal Periods (month-end close)
+│   │   ├── employees/       # Employee, Department, Attendance, Leave
+│   │   ├── payroll/         # PayrollRun, PaySlip, PDF export
+│   │   ├── reports/         # Sales, Purchases, Expenses, Cash Flow, AR Aging,
+│   │   │                    # Branch Profitability, Sales Van, Consolidated, Top Products/Suppliers,
+│   │   │                    # Inventory Summary
+│   │   ├── dashboard/       # MTD KPI summary endpoint
+│   │   └── documents/       # File attachment store
+│   └── core/pdf/            # ReportLab generators: payslip, delivery note, PO, AR aging
+├── frontend/
+│   └── src/
+│       ├── api/             # Axios client + per-module functions
+│       ├── components/      # Layout, Sidebar, Modal, PageHeader, Spinner, Pagination
+│       ├── context/         # AuthContext (JWT + auto-refresh)
+│       ├── pages/           # 25 pages across all modules
+│       └── utils/           # formatMoney, formatDate, StatusBadge
 └── docker-compose.yml
 ```
 
 ---
 
-## Quick Start (Local Dev)
+## User Roles
 
-### Prerequisites
-- Python 3.12+
-- Node.js 20+
-- PostgreSQL 15+
-- Redis 7+
-
-### 1 — Backend
-
-```bash
-cd backend
-
-# Create virtual environment
-python -m venv venv
-source venv/bin/activate        # Windows: venv\Scripts\activate
-
-# Install dependencies
-pip install -r requirements/dev.txt
-
-# Configure environment
-cp .env.example .env
-# Edit .env — set DB_PASSWORD and SECRET_KEY
-
-# Create database (in psql)
-# CREATE DATABASE rahma_erp;
-
-# Run migrations
-python manage.py makemigrations core users branches suppliers products operations accounting employees payroll reports dashboard documents
-python manage.py migrate
-
-# Create superuser (owner role)
-python manage.py createsuperuser
-
-# Start server
-python manage.py runserver
-# API available at http://localhost:8000/api/v1/
-```
-
-### 2 — Frontend
-
-```bash
-cd frontend
-npm install
-npm run dev
-# App available at http://localhost:3000
-```
-
-### 3 — Docker (Alternative)
-
-```bash
-# From project root
-cp backend/.env.example backend/.env
-# Edit backend/.env
-
-docker-compose up --build
-```
-
----
-
-## API Reference
-
-All endpoints require `Authorization: Bearer <access_token>` except `/api/v1/auth/login/`.
-
-### Auth
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| POST | `/api/v1/auth/login/` | Login → returns access + refresh tokens |
-| POST | `/api/v1/auth/logout/` | Blacklist refresh token |
-| POST | `/api/v1/auth/token/refresh/` | Refresh access token |
-| GET/PATCH | `/api/v1/auth/me/` | Current user profile |
-| POST | `/api/v1/auth/me/change-password/` | Change password |
-| GET/POST | `/api/v1/auth/users/` | List/create users (owner only) |
-
-### Core Modules
-| Module | Base URL |
-|--------|----------|
-| Branches | `/api/v1/branches/` |
-| Suppliers | `/api/v1/suppliers/` |
-| Products | `/api/v1/products/` |
-| Categories | `/api/v1/products/categories/` |
-| Units | `/api/v1/products/units/` |
-| Purchases | `/api/v1/operations/purchases/` |
-| Branch Requests | `/api/v1/operations/requests/` |
-| Deliveries | `/api/v1/operations/deliveries/` |
-| Daily Reports | `/api/v1/operations/daily-reports/` |
-| Expenses | `/api/v1/operations/expenses/` |
-| Cash Collections | `/api/v1/operations/cash-collections/` |
-| Accounts | `/api/v1/accounting/accounts/` |
-| Journal Entries | `/api/v1/accounting/journal-entries/` |
-| Bank Accounts | `/api/v1/accounting/bank-accounts/` |
-| Employees | `/api/v1/employees/` |
-| Payroll Runs | `/api/v1/payroll/` |
-| Dashboard | `/api/v1/dashboard/summary/` |
-| Reports | `/api/v1/reports/sales/`, `/purchases/`, `/expenses/`, `/cash-flow/` |
-
-### Workflow Advancement
-Documents with status workflows (Purchases, Deliveries, Expenses, Branch Requests) support:
-```
-POST /api/v1/operations/<module>/<id>/advance/
-```
-Transitions: `draft → submitted → approved → posted/completed/delivered`
-
----
-
-## Role Permissions
-
-| Role | Access |
-|------|--------|
-| `owner` | Full access to everything |
-| `accountant` | Full access except user management |
-| `sales_van_manager` | Purchases, deliveries, branch requests |
-| `sales_van_staff` | View purchases, deliveries |
-| `branch_manager` | Own branch: requests, daily reports, expenses (filtered) |
+| Role | Key Access |
+|------|-----------|
+| `owner` | Everything |
+| `accountant` | All except user management |
+| `sales_van_manager` | Purchases, deliveries, external sales, inventory |
+| `sales_van_staff` | View purchases, deliveries, external sales |
+| `branch_manager` | Own branch: requests, daily reports, expenses |
 | `cash_collector` | Cash collections |
 | `auditor` | Read-only on all modules |
 
 ---
 
-## Next Steps
+## Complete API Reference
 
-### Immediate
-- [ ] Add `makemigrations` for all apps and run `migrate`
-- [ ] Seed initial data (branches, users, categories, units)
-- [ ] Add `BranchRequest` full form on frontend
-- [ ] Add Payroll run + slip detail page
+All endpoints require `Authorization: Bearer <token>` except `/api/v1/auth/login/`.
 
-### Enhancements
-- [ ] Inventory balance computed from `InventoryLedger` — hook into Purchase posted + Delivery delivered signals
-- [ ] PDF export for Journal Entries, PaySlips, Delivery notes
-- [ ] Push Notifications via Django Channels / WebSockets for workflow approvals
-- [ ] Two-factor authentication
-- [ ] Audit log viewer page in frontend
-- [ ] AR aging report (branch balances vs cash collected)
+### Auth
+```
+POST   /api/v1/auth/login/
+POST   /api/v1/auth/logout/
+POST   /api/v1/auth/token/refresh/
+GET    /api/v1/auth/me/
+PATCH  /api/v1/auth/me/
+POST   /api/v1/auth/me/change-password/
+GET    /api/v1/auth/users/
+POST   /api/v1/auth/users/
+GET    /api/v1/auth/users/<id>/
+```
+
+### Operations
+```
+/api/v1/operations/purchases/                    GET POST
+/api/v1/operations/purchases/<id>/               GET PATCH DELETE
+/api/v1/operations/purchases/<id>/advance/       POST
+/api/v1/operations/purchases/<id>/pdf/           GET
+
+/api/v1/operations/requests/                     GET POST
+/api/v1/operations/requests/<id>/               GET PATCH DELETE
+/api/v1/operations/requests/<id>/advance/        POST
+
+/api/v1/operations/deliveries/                   GET POST
+/api/v1/operations/deliveries/<id>/              GET PATCH DELETE
+/api/v1/operations/deliveries/<id>/advance/      POST
+/api/v1/operations/deliveries/<id>/pdf/          GET
+
+/api/v1/operations/external-customers/           GET POST
+/api/v1/operations/external-sales/               GET POST
+/api/v1/operations/external-sales/<id>/confirm/  POST
+
+/api/v1/operations/daily-reports/                GET POST
+/api/v1/operations/expenses/                     GET POST
+/api/v1/operations/expenses/<id>/advance/        POST
+/api/v1/operations/cash-collections/             GET POST
+/api/v1/operations/supplier-payments/            GET POST
+
+/api/v1/operations/inventory/stock/              GET
+/api/v1/operations/inventory/ledger/             GET
+/api/v1/operations/inventory/adjustments/        GET POST
+```
+
+### Accounting
+```
+/api/v1/accounting/accounts/                     GET POST
+/api/v1/accounting/accounts/<id>/                GET PATCH DELETE
+/api/v1/accounting/journal-entries/              GET POST
+/api/v1/accounting/journal-entries/<id>/         GET PATCH
+/api/v1/accounting/bank-accounts/                GET POST
+/api/v1/accounting/bank-transactions/            GET POST
+/api/v1/accounting/trial-balance/                GET
+/api/v1/accounting/profit-and-loss/              GET  ?date_from=&date_to=&branch=
+/api/v1/accounting/balance-sheet/                GET
+/api/v1/accounting/ledger/                       GET  ?account=
+/api/v1/accounting/fiscal-periods/               GET POST
+/api/v1/accounting/fiscal-periods/<id>/close/    POST
+/api/v1/accounting/fiscal-periods/<id>/reopen/   POST
+```
+
+### Reports
+```
+/api/v1/reports/sales/                           GET  ?date_from=&date_to=&branch=
+/api/v1/reports/purchases/                       GET  ?date_from=&date_to=&supplier=
+/api/v1/reports/expenses/                        GET  ?date_from=&date_to=&branch=
+/api/v1/reports/cash-flow/                       GET  ?date_from=&date_to=&branch=
+/api/v1/reports/branch-performance/              GET  ?date_from=&date_to=
+/api/v1/reports/branch-profitability/            GET  ?date_from=&date_to=
+/api/v1/reports/sales-van-profitability/         GET  ?date_from=&date_to=
+/api/v1/reports/consolidated-profit/             GET  ?date_from=&date_to=
+/api/v1/reports/ar-aging/                        GET  ?as_of=&branch=
+/api/v1/reports/ar-aging/pdf/                    GET  ?as_of=&branch=
+/api/v1/reports/top-products/                    GET  ?date_from=&date_to=&limit=
+/api/v1/reports/top-suppliers/                   GET  ?date_from=&date_to=&limit=
+/api/v1/reports/inventory-summary/               GET  ?date_from=&date_to=
+```
+
+### HR & Payroll
+```
+/api/v1/employees/                               GET POST
+/api/v1/employees/<id>/                          GET PATCH DELETE
+/api/v1/employees/departments/                   GET POST
+/api/v1/employees/attendance/                    GET POST
+/api/v1/employees/leaves/                        GET POST
+
+/api/v1/payroll/                                 GET POST
+/api/v1/payroll/<id>/                            GET PATCH
+/api/v1/payroll/<id>/generate-slips/             POST
+/api/v1/payroll/<id>/pdf/                        GET
+/api/v1/payroll/slips/<id>/pdf/                  GET
+```
+
+### System
+```
+/api/v1/core/activity-logs/                      GET
+/api/v1/dashboard/summary/                       GET
+/api/v1/documents/                               GET POST
+/api/v1/documents/<id>/                          GET DELETE
+```
+
+---
+
+## Automatic Journal Posting
+
+Every business transaction automatically creates a balanced journal entry:
+
+| Transaction | Debit | Credit |
+|-------------|-------|--------|
+| Purchase posted | Inventory (1200) | Accounts Payable (2000) |
+| Delivery delivered | COGS (5000) + Branch Cost | Sales Revenue (4000) + Inventory (1200) |
+| Expense posted | Misc Expense (5900) | Cash on Hand (1000) |
+| Cash collection | Cash on Hand (1000) | Accounts Receivable (1100) |
+| External sale confirmed | Cash on Hand (1000) | Other Income (4100) |
+| Supplier payment | Accounts Payable (2000) | Cash at Bank (1010) |
+| Payroll paid | Salaries Expense (5100) | Cash on Hand (1000) |
+
+---
+
+## PDF Documents
+
+| Document | Endpoint |
+|----------|----------|
+| Delivery Note | `GET /api/v1/operations/deliveries/<id>/pdf/` |
+| Purchase Order | `GET /api/v1/operations/purchases/<id>/pdf/` |
+| Payslip (single) | `GET /api/v1/payroll/slips/<id>/pdf/` |
+| Payroll Run (all slips) | `GET /api/v1/payroll/<id>/pdf/` |
+| AR Aging Report | `GET /api/v1/reports/ar-aging/pdf/?as_of=YYYY-MM-DD` |
 
 ---
 
 ## Tech Stack
 
-| Layer | Technology |
-|-------|-----------|
+| Layer | Tech |
+|-------|------|
 | Backend | Django 5.1, DRF 3.15, SimpleJWT |
 | Database | PostgreSQL 16 |
-| Cache/Queue | Redis 7, Celery 5 |
-| Frontend | React 18, TypeScript, Vite |
+| Cache/Queue | Redis 7, Celery 5 (ready) |
+| Frontend | React 18, TypeScript, Vite 5 |
 | Styling | Tailwind CSS 3 |
-| State | Zustand, TanStack Query v5 |
-| Forms | React Hook Form |
+| State | TanStack Query v5, Zustand |
+| Forms | React Hook Form + useFieldArray |
+| PDF | ReportLab 4, pypdf 4 |
+| Infra | Docker Compose |

@@ -16,6 +16,7 @@ class Command(BaseCommand):
         self.seed_categories()
         self.seed_expense_categories()
         self.seed_accounts()
+        self.seed_fiscal_periods()
         self.stdout.write(self.style.SUCCESS('✅ Seed complete!'))
 
     def seed_branches(self):
@@ -111,3 +112,21 @@ class Command(BaseCommand):
                 }
             )
         self.stdout.write(f'  Accounts: {len(accounts)} seeded')
+
+    def seed_fiscal_periods(self):
+        from apps.accounting.models import FiscalPeriod
+        from datetime import date
+        today = date.today()
+        # Seed last 3 months + current month
+        import calendar
+        year, month = today.year, today.month
+        created = 0
+        for _ in range(4):
+            _, created_flag = FiscalPeriod.objects.get_or_create(year=year, month=month)
+            if created_flag:
+                created += 1
+            month -= 1
+            if month == 0:
+                month = 12
+                year -= 1
+        self.stdout.write(f'  Fiscal periods: {created} created')

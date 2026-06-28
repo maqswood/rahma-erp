@@ -89,3 +89,92 @@ class CashCollectionSerializer(serializers.ModelSerializer):
         model = CashCollection
         fields = '__all__'
         read_only_fields = ['id', 'created_at', 'updated_at', 'created_by', 'updated_by']
+
+# ── External Sales ──────────────────────────────────────────────────────────
+class ExternalCustomerSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = ExternalCustomer
+        fields = '__all__'
+        read_only_fields = ['id', 'created_at', 'updated_at', 'created_by', 'updated_by']
+
+
+class ExternalSaleItemSerializer(serializers.ModelSerializer):
+    product_name = serializers.CharField(source='product.name', read_only=True)
+    class Meta:
+        model = ExternalSaleItem
+        exclude = ['sale']
+
+
+class ExternalSaleSerializer(serializers.ModelSerializer):
+    items = ExternalSaleItemSerializer(many=True, read_only=True)
+    customer_name = serializers.CharField(source='customer.name', read_only=True, default='Walk-in')
+    class Meta:
+        model = ExternalSale
+        fields = '__all__'
+        read_only_fields = ['id', 'created_at', 'updated_at', 'created_by', 'updated_by', 'total_amount']
+
+
+class ExternalSaleWriteSerializer(serializers.ModelSerializer):
+    items = ExternalSaleItemSerializer(many=True)
+    class Meta:
+        model = ExternalSale
+        fields = '__all__'
+        read_only_fields = ['id', 'created_at', 'updated_at', 'created_by', 'updated_by', 'total_amount']
+
+    def create(self, validated_data):
+        items_data = validated_data.pop('items')
+        sale = ExternalSale.objects.create(**validated_data)
+        for item_data in items_data:
+            ExternalSaleItem.objects.create(sale=sale, **item_data)
+        sale.recalculate_totals()
+        return sale
+
+
+# ── Inventory Adjustments ────────────────────────────────────────────────────
+class InventoryAdjustmentSerializer(serializers.ModelSerializer):
+    product_name = serializers.CharField(source='product.name', read_only=True)
+    class Meta:
+        model = InventoryAdjustment
+        fields = '__all__'
+        read_only_fields = ['id', 'created_at', 'updated_at', 'created_by', 'updated_by']
+
+
+# ── Supplier Payments ────────────────────────────────────────────────────────
+class SupplierPaymentSerializer(serializers.ModelSerializer):
+    supplier_name = serializers.CharField(source='supplier.name', read_only=True)
+    purchase_number = serializers.CharField(source='purchase.purchase_number', read_only=True, default='')
+    class Meta:
+        model = SupplierPayment
+        fields = '__all__'
+        read_only_fields = ['id', 'created_at', 'updated_at', 'created_by', 'updated_by']
+
+
+# ── Purchase Returns ──────────────────────────────────────────────────────────
+class PurchaseReturnItemSerializer(serializers.ModelSerializer):
+    product_name = serializers.CharField(source='product.name', read_only=True)
+    class Meta:
+        model = PurchaseReturnItem
+        exclude = ['purchase_return']
+
+class PurchaseReturnSerializer(serializers.ModelSerializer):
+    items = PurchaseReturnItemSerializer(many=True, read_only=True)
+    purchase_number = serializers.CharField(source='purchase.purchase_number', read_only=True)
+    class Meta:
+        model = PurchaseReturn
+        fields = '__all__'
+        read_only_fields = ['id','created_at','updated_at','created_by','updated_by','total_amount']
+
+class PurchaseReturnWriteSerializer(serializers.ModelSerializer):
+    items = PurchaseReturnItemSerializer(many=True)
+    class Meta:
+        model = PurchaseReturn
+        fields = '__all__'
+        read_only_fields = ['id','created_at','updated_at','created_by','updated_by','total_amount']
+
+    def create(self, validated_data):
+        items_data = validated_data.pop('items')
+        pr = PurchaseReturn.objects.create(**validated_data)
+        for item in items_data:
+            PurchaseReturnItem.objects.create(purchase_return=pr, **item)
+        pr.recalculate_totals()
+        return pr

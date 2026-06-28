@@ -18,3 +18,16 @@ def generate_payroll_slips(payroll_run: PayrollRun):
         slips.append(slip)
     payroll_run.recalculate_total()
     return slips
+
+
+def mark_payroll_paid(payroll_run, user=None):
+    """Mark payroll run as paid and post accounting journal."""
+    from apps.accounting.services import post_payroll_journal
+    payroll_run.status = 'paid'
+    if user:
+        payroll_run.updated_by = user
+    payroll_run.save(update_fields=['status'])
+    try:
+        post_payroll_journal(payroll_run, created_by=user)
+    except Exception:
+        pass

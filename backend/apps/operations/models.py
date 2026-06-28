@@ -214,3 +214,150 @@ class CashCollection(BaseModel):
 
     def __str__(self):
         return self.collection_number
+
+
+# ── External Sales (Sales Van → External Customers) ─────────────────────────
+from django.db import models
+from apps.core.models import BaseModel
+from apps.products.models import Product
+
+
+class ExternalCustomer(BaseModel):
+    name = models.CharField(max_length=255)
+    phone = models.CharField(max_length=20, blank=True)
+    address = models.TextField(blank=True)
+
+    class Meta:
+        db_table = 'external_customers'
+        ordering = ['name']
+
+    def __str__(self):
+        return self.name
+
+
+class ExternalSale(BaseModel):
+    STATUS_CHOICES = [
+        ('draft', 'Draft'), ('confirmed', 'Confirmed'), ('cancelled', 'Cancelled'),
+    ]
+    sale_number = models.CharField(max_length=50, unique=True)
+    customer = models.ForeignKey(
+        ExternalCustomer, null=True, blank=True,
+        on_delete=models.SET_NULL, related_name='sales'
+    )
+    sale_date = models.DateField()
+    total_amount = models.DecimalField(max_digits=14, decimal_places=2, default=0)
+    status = models.CharField(max_length=15, choices=STATUS_CHOICES, default='draft')
+    notes = models.TextField(blank=True)
+
+    class Meta:
+        db_table = 'external_sales'
+        ordering = ['-sale_date', '-created_at']
+
+    def __str__(self):
+        return self.sale_number
+
+    def recalculate_totals(self):
+        self.total_amount = sum(i.line_total for i in self.items.all())
+        self.save(update_fields=['total_amount'])
+
+
+class ExternalSaleItem(models.Model):
+    sale = models.ForeignKey(ExternalSale, on_delete=models.CASCADE, related_name='items')
+    product = models.ForeignKey(Product, on_delete=models.PROTECT)
+    quantity = models.DecimalField(max_digits=10, decimal_places=3)
+    selling_price = models.DecimalField(max_digits=12, decimal_places=2)
+    line_total = models.DecimalField(max_digits=14, decimal_places=2, default=0)
+
+    class Meta:
+        db_table = 'external_sale_items'
+
+    def save(self, *args, **kwargs):
+        self.line_total = self.quantity * self.selling_price
+        super().save(*args, **kwargs)
+
+
+# ── Inventory Adjustments ───────────────────────────────────────────────────
+
+class InventoryAdjustment(BaseModel):
+    REASON_CHOICES = [
+        ('damage',    'Damage/Spoilage'),
+        ('loss',      'Loss/Theft'),
+        ('recount',   'Stock Recount'),
+        ('return',    'Supplier Return'),
+        ('other',     'Other'),
+    ]
+    adjustment_number = models.CharField(max_length=50, unique=True)
+    adjustment_date = models.DateField()
+    product = models.ForeignKey(Product, on_delete=models.PROTECT, related_name='adjustments')
+    reason = models.CharField(max_length=20, choices=REASON_CHOICES)
+    qty_before = models.DecimalField(max_digits=10, decimal_places=3)
+    qty_after = models.DecimalField(max_digits=10, decimal_places=3)
+    qty_change = models.DecimalField(max_digits=10, decimal_places=3)  # + or -
+    notes = models.TextField(blank=True)
+
+    class Meta:
+        db_table = 'inventory_adjustments'
+        ordering = ['-adjustment_date', '-created_at']
+
+    def __str__(self):
+        return self.adjustment_number
+
+
+# ── Supplier Payments ───────────────────────────────────────────────────────
+
+class SupplierPayment(BaseModel):
+    PAYMENT_METHOD = [
+        ('cash', 'Cash'), ('bank_transfer', 'Bank Transfer'), ('cheque', 'Cheque'),
+    ]
+    payment_number = models.CharField(max_length=50, unique=True)
+    supplier = models.ForeignKey('suppliers.Supplier', on_delete=models.PROTECT, related_name='payments')
+    purchase = models.ForeignKey(Purchase, null=True, blank=True, on_delete=models.SET_NULL, related_name='payments')
+    payment_date = models.DateField()
+    amount = models.DecimalField(max_digits=14, decimal_places=2)
+    payment_method = models.CharField(max_length=20, choices=PAYMENT_METHOD, default='bank_transfer')
+    reference = models.CharField(max_length=100, blank=True)
+    notes = models.TextField(blank=True)
+
+    class Meta:
+        db_table = 'supplier_payments'
+        ordering = ['-payment_date', '-created_at']
+
+    def __str__(self):
+        return self.payment_number
+
+
+# ── Purchase Returns ─────────────────────────────────────────────────────────
+class PurchaseReturn(BaseModel):
+    STATUS_CHOICES = [('draft','Draft'),('approved','Approved'),('posted','Posted')]
+    return_number = models.CharField(max_length=50, unique=True)
+    purchase = models.ForeignKey(Purchase, on_delete=models.PROTECT, related_name='returns')
+    return_date = models.DateField()
+    reason = models.TextField()
+    total_amount = models.DecimalField(max_digits=14, decimal_places=2, default=0)
+    status = models.CharField(max_length=10, choices=STATUS_CHOICES, default='draft')
+
+    class Meta:
+        db_table = 'purchase_returns'
+        ordering = ['-return_date', '-created_at']
+
+    def __str__(self):
+        return self.return_number
+
+    def recalculate_totals(self):
+        self.total_amount = sum(i.total_cost for i in self.items.all())
+        self.save(update_fields=['total_amount'])
+
+
+class PurchaseReturnItem(models.Model):
+    purchase_return = models.ForeignKey(PurchaseReturn, on_delete=models.CASCADE, related_name='items')
+    product  = models.ForeignKey(Product, on_delete=models.PROTECT)
+    quantity = models.DecimalField(max_digits=10, decimal_places=3)
+    unit_cost = models.DecimalField(max_digits=12, decimal_places=2)
+    total_cost = models.DecimalField(max_digits=14, decimal_places=2)
+
+    class Meta:
+        db_table = 'purchase_return_items'
+
+    def save(self, *args, **kwargs):
+        self.total_cost = self.quantity * self.unit_cost
+        super().save(*args, **kwargs)
